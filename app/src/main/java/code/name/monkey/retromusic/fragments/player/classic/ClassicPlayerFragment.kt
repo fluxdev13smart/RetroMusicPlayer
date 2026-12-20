@@ -352,7 +352,16 @@ class ClassicPlayerFragment : AbsPlayerFragment(R.layout.fragment_classic_player
         toggleFavorite(MusicPlayerRemote.currentSong)
     }
 
+    override fun onStreamState(isStream: Boolean) {
+        // A live radio stream has no length, so there is nothing to seek in.
+        val visibility = if (isStream) View.GONE else View.VISIBLE
+        binding.playerControlsContainer.progressSlider.visibility = visibility
+        binding.playerControlsContainer.songTotalTime.visibility = visibility
+        binding.playerControlsContainer.songCurrentProgress.visibility = visibility
+    }
+
     override fun onUpdateProgressViews(progress: Int, total: Int) {
+        if (total <= 0) return
         binding.playerControlsContainer.progressSlider.max = total
 
         val animator = ObjectAnimator.ofInt(

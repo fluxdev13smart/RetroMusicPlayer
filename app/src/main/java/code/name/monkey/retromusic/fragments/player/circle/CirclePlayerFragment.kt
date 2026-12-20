@@ -312,7 +312,16 @@ class CirclePlayerFragment : AbsPlayerFragment(R.layout.fragment_circle_player),
         })
     }
 
+    override fun onStreamState(isStream: Boolean) {
+        // A live radio stream has no length, so there is nothing to seek in.
+        val visibility = if (isStream) View.GONE else View.VISIBLE
+        binding.progressSlider.visibility = visibility
+        binding.songTotalTime.visibility = visibility
+        binding.songCurrentProgress.visibility = visibility
+    }
+
     override fun onUpdateProgressViews(progress: Int, total: Int) {
+        if (total <= 0) return
         val progressSlider = binding.progressSlider
         progressSlider.valueTo = total.toFloat()
 

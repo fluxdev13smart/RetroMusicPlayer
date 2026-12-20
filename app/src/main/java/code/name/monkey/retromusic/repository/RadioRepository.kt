@@ -26,7 +26,9 @@ class RadioDirectoryStation(
     @SerializedName("url_resolved") val urlResolved: String?,
     @SerializedName("lastcheckok") val lastCheckOk: Int?,
     @SerializedName("hls") val hls: Int?,
-    @SerializedName("favicon") val favicon: String?
+    @SerializedName("favicon") val favicon: String?,
+    @SerializedName("countrycode") val countryCode: String?,
+    @SerializedName("tags") val tags: String?
 ) {
     val logo: String?
         get() = favicon?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
@@ -38,6 +40,7 @@ class RadioDirectoryStation(
     fun isPlayable(): Boolean {
         val address = address ?: return false
         return !name.isNullOrBlank() &&
+                countryCode.equals("AE", ignoreCase = true) &&
                 lastCheckOk != 0 &&
                 hls != 1 &&
                 !address.contains(".m3u8", ignoreCase = true) &&
@@ -46,7 +49,7 @@ class RadioDirectoryStation(
 }
 
 /**
- * Loads the UAE radio stations. The list comes from the open radio-browser.info directory, with
+ * Loads the UAE radio stations (UAE only, Quran stations first). The list comes from the open radio-browser.info directory, with
  * Radio Shoma and Noor Dubai always pinned to the top (looked up by name in the directory).
  */
 class RadioRepository(baseClient: OkHttpClient) {
@@ -55,7 +58,8 @@ class RadioRepository(baseClient: OkHttpClient) {
         val name: String,
         val frequency: String,
         val searchNames: List<String>,
-        val fallbackUrl: String?
+        val fallbackUrl: String?,
+        val logoUrl: String? = null
     )
 
     private val client = baseClient.newBuilder()
@@ -95,44 +99,65 @@ class RadioRepository(baseClient: OkHttpClient) {
                 "limit" to "400"
             )
         )
-        val directory = country.orEmpty().filter { it.isPlayable() }
+        // Quran stations of the UAE that the country list may have missed (tagged or named so).
+        val quranExtras = if (country != null) {
+            QURAN_QUERIES.flatMap { (param, value) ->
+                searchUae(mapOf(param to value)).orEmpty()
+            }
+        } else emptyList()
+
+        val directory = (country.orEmpty() + quranExtras)
+            .filter { it.isPlayable() }
+            .distinctBy { it.address }
 
         val pinned = PINNED.map { pin ->
             val match = directory.firstOrNull { it.matches(pin) }
-                // Not among the UAE stations: look it up by name, but only when the directory
-                // answered at all (otherwise this would just wait for another timeout).
+                // Not in the list: look it up by name, but only when the directory answered at
+                // all (otherwise this would just wait for another timeout).
                 ?: if (country != null) searchByName(pin) else null
-            RadioStation(pin.name, pin.frequency, match?.address ?: pin.fallbackUrl, match?.logo)
+            RadioStation(
+                pin.name,
+                pin.frequency,
+                match?.address ?: pin.fallbackUrl,
+                pin.logoUrl ?: match?.logo
+            )
         }
 
-        val others = directory
+        val rest = directory
             .filterNot { station -> PINNED.any { station.matches(it) } }
             .distinctBy { key(it.name.orEmpty()) }
-            .map {
-                RadioStation(
-                    it.name.orEmpty().trim(),
-                    frequencyOf(it.name.orEmpty()),
-                    it.address,
-                    it.logo
-                )
-            }
+        // Quran stations first, then the other UAE stations.
+        val (quran, others) = rest.partition { it.isQuran() }
 
-        val stations = pinned + others
+        val stations = pinned + (quran + others).map {
+            RadioStation(
+                it.name.orEmpty().trim(),
+                frequencyOf(it.name.orEmpty()),
+                it.address,
+                it.logo
+            )
+        }
         stations.forEach { RadioLogos.put(it.streamUrl, it.logoUrl) }
         return RadioListing(stations, directoryReached = country != null)
     }
 
+    /** Searches the directory, always limited to stations registered in the UAE. */
+    private fun searchUae(query: Map<String, String>): List<RadioDirectoryStation>? =
+        fetch(
+            listOf("stations", "search"),
+            query + mapOf(
+                "countrycode" to "AE",
+                "hidebroken" to "true",
+                "order" to "votes",
+                "reverse" to "true",
+                "limit" to "100"
+            )
+        )
+
     private fun searchByName(pin: Pinned): RadioDirectoryStation? {
         for (searchName in pin.searchNames) {
-            val found = fetch(
-                listOf("stations", "byname", searchName),
-                mapOf(
-                    "hidebroken" to "true",
-                    "order" to "votes",
-                    "reverse" to "true",
-                    "limit" to "20"
-                )
-            ) ?: return null // the directory did not answer, so the other names would not either
+            val found = searchUae(mapOf("name" to searchName))
+                ?: return null // the directory did not answer, so the other names would not either
             found.firstOrNull { it.isPlayable() && it.matches(pin) }?.let { return it }
         }
         return null
@@ -165,6 +190,11 @@ class RadioRepository(baseClient: OkHttpClient) {
     private fun RadioDirectoryStation.matches(pin: Pinned): Boolean =
         pin.searchNames.any { name.orEmpty().contains(it, ignoreCase = true) }
 
+    private fun RadioDirectoryStation.isQuran(): Boolean {
+        val text = "${name.orEmpty()} ${tags.orEmpty()}"
+        return QURAN_WORDS.any { text.contains(it, ignoreCase = true) }
+    }
+
     private fun key(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
 
     private fun frequencyOf(name: String): String? =
@@ -180,6 +210,12 @@ class RadioRepository(baseClient: OkHttpClient) {
             "at1.api.radio-browser.info"
         )
 
+        private val QURAN_WORDS = listOf(
+            "quran", "qur'an", "koran", "tilawa", "قرآن", "القرآن", "قران", "القران", "تلاوة"
+        )
+
+        private val QURAN_QUERIES = listOf("tag" to "quran", "name" to "quran", "name" to "القرآن")
+
         private val FREQUENCY = Regex("""\b\d{2,3}[.,]\d\b""")
 
         private val PINNED = listOf(
@@ -187,7 +223,9 @@ class RadioRepository(baseClient: OkHttpClient) {
                 name = "Radio Shoma",
                 frequency = "93.4 FM",
                 searchNames = listOf("Radio Shoma", "Shoma"),
-                fallbackUrl = "https://n09.radiojar.com/rzcfw4cbsxquv"
+                fallbackUrl = "https://n09.radiojar.com/rzcfw4cbsxquv",
+                // The directory's icon for this station is wrong, so use TuneIn's official one.
+                logoUrl = "https://cdn-radiotime-logos.tunein.com/s144016g.png"
             ),
             Pinned(
                 name = "Noor Dubai",

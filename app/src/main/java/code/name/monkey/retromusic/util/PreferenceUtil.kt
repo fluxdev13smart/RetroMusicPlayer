@@ -376,7 +376,7 @@ object PreferenceUtil {
 
     val isSongInfo get() = sharedPreferences.getBoolean(EXTRA_SONG_INFO, false)
 
-    val isPauseOnZeroVolume get() = sharedPreferences.getBoolean(PAUSE_ON_ZERO_VOLUME, false)
+    val isPauseOnZeroVolume get() = sharedPreferences.getBoolean(PAUSE_ON_ZERO_VOLUME, true)
 
     var isSleepTimerFinishMusic
         get() = sharedPreferences.getBoolean(
@@ -859,7 +859,7 @@ object PreferenceUtil {
         get() = sharedPreferences.getBoolean(CUSTOM_FONT, false)
 
     val isSnowFalling
-        get() = sharedPreferences.getBoolean(SNOWFALL, false)
+        get() = sharedPreferences.getBoolean(SNOWFALL, true)
 
     val lyricsType: CoverLyricsType
         get() = if (sharedPreferences.getString(LYRICS_TYPE, "0") == "0") {

@@ -112,6 +112,12 @@ class HomePlayerFragment : AbsPlayerFragment(R.layout.fragment_home_player),
         toggleFavorite(MusicPlayerRemote.currentSong)
     }
 
+    override fun onStreamState(isStream: Boolean) {
+        // A live radio stream has no length, so there is nothing to seek in.
+        val visibility = if (isStream) View.GONE else View.VISIBLE
+        binding.songTotalTime.visibility = visibility
+    }
+
     override fun onUpdateProgressViews(progress: Int, total: Int) {
         binding.songTotalTime.text = MusicUtil.getReadableDurationString(progress.toLong())
     }

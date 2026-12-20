@@ -78,7 +78,32 @@ abstract class AbsPlayerControlsFragment(@LayoutRes layout: Int) : AbsMusicServi
 
     private var progressAnimator: ObjectAnimator? = null
 
+    private var streamViewsHidden = false
+    private val hiddenStreamViews = mutableListOf<Pair<View, Int>>()
+
+    override fun onStreamState(isStream: Boolean) {
+        if (isStream == streamViewsHidden) return
+        streamViewsHidden = isStream
+        if (isStream) {
+            // A live radio stream has no length, so there is nothing to seek in.
+            listOfNotNull(progressSlider, seekBar, songTotalTime, songCurrentProgress).forEach {
+                hiddenStreamViews.add(it to it.visibility)
+                it.visibility = View.GONE
+            }
+        } else {
+            hiddenStreamViews.forEach { (view, visibility) -> view.visibility = visibility }
+            hiddenStreamViews.clear()
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        streamViewsHidden = false
+        hiddenStreamViews.clear()
+    }
+
     override fun onUpdateProgressViews(progress: Int, total: Int) {
+        if (total <= 0) return
         if (seekBar == null) {
             progressSlider?.valueTo = total.toFloat()
 

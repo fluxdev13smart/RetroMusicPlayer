@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.helper
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import code.name.monkey.retromusic.extensions.isRadioStream
 import kotlin.math.max
 
 class MusicProgressViewUpdateHelper : Handler {
@@ -58,6 +59,7 @@ class MusicProgressViewUpdateHelper : Handler {
     }
 
     private fun refreshProgressViews(): Int {
+        callback?.onStreamState(MusicPlayerRemote.currentSong.isRadioStream)
         val progressMillis = MusicPlayerRemote.songProgressMillis
         val totalMillis = MusicPlayerRemote.songDurationMillis
         if (totalMillis > 0) {
@@ -81,6 +83,9 @@ class MusicProgressViewUpdateHelper : Handler {
 
     interface Callback {
         fun onUpdateProgressViews(progress: Int, total: Int)
+
+        /** Called on every refresh; a live radio stream has no length, so no progress to show. */
+        fun onStreamState(isStream: Boolean) {}
     }
 
     companion object {

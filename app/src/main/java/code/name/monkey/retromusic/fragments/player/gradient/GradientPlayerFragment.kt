@@ -592,7 +592,16 @@ class GradientPlayerFragment : AbsPlayerFragment(R.layout.fragment_gradient_play
         })
     }
 
+    override fun onStreamState(isStream: Boolean) {
+        // A live radio stream has no length, so there is nothing to seek in.
+        val visibility = if (isStream) View.GONE else View.VISIBLE
+        binding.playbackControlsFragment.progressSlider.visibility = visibility
+        binding.playbackControlsFragment.songTotalTime.visibility = visibility
+        binding.playbackControlsFragment.songCurrentProgress.visibility = visibility
+    }
+
     override fun onUpdateProgressViews(progress: Int, total: Int) {
+        if (total <= 0) return
         val progressSlider = binding.playbackControlsFragment.progressSlider
         progressSlider.valueTo = total.toFloat()
 

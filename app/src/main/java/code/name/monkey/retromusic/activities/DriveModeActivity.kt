@@ -248,7 +248,16 @@ class DriveModeActivity : AbsMusicServiceActivity(), Callback {
             .into(binding.image)
     }
 
+    override fun onStreamState(isStream: Boolean) {
+        // A live radio stream has no length, so there is nothing to seek in.
+        val visibility = if (isStream) android.view.View.GONE else android.view.View.VISIBLE
+        binding.progressSlider.visibility = visibility
+        binding.songTotalTime.visibility = visibility
+        binding.songCurrentProgress.visibility = visibility
+    }
+
     override fun onUpdateProgressViews(progress: Int, total: Int) {
+        if (total <= 0) return
         binding.progressSlider.run {
             valueTo = total.toFloat()
             value = progress.toFloat().coerceIn(valueFrom, valueTo)

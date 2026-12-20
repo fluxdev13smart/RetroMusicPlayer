@@ -24,6 +24,7 @@ import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.extensions.isRadioStream
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.SongRepository
@@ -264,6 +265,8 @@ object MusicPlayerRemote : KoinComponent {
     }
 
     fun seekTo(millis: Int): Int {
+        // A live radio stream cannot be seeked.
+        if (currentSong.isRadioStream) return -1
         return if (musicService != null) {
             musicService!!.seek(millis)
         } else -1

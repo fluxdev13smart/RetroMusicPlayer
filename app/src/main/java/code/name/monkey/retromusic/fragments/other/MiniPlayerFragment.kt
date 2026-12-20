@@ -133,7 +133,14 @@ open class MiniPlayerFragment : AbsMusicServiceFragment(R.layout.fragment_mini_p
         updatePlayPauseDrawableState()
     }
 
+    override fun onStreamState(isStream: Boolean) {
+        // A live radio stream has no length, so there is nothing to seek in.
+        val visibility = if (isStream) View.GONE else View.VISIBLE
+        binding.progressBar.visibility = visibility
+    }
+
     override fun onUpdateProgressViews(progress: Int, total: Int) {
+        if (total <= 0) return
         binding.progressBar.max = total
         binding.progressBar.progress = progress
     }
