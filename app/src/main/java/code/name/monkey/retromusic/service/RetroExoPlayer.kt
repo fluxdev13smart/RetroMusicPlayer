@@ -146,7 +146,9 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         return if (!this.isInitialized) {
             -1
         } else try {
-            player.duration.toInt()
+            // A live radio stream has no length; report "unknown" instead of a bogus number.
+            val length = player.duration
+            if (length == C.TIME_UNSET) -1 else length.toInt()
         } catch (e: Exception) {
             -1
         }

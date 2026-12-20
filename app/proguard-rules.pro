@@ -79,3 +79,5 @@
 -keep public class * implements java.lang.reflect.Type
 # Started through app_process by the cluster music helper
 -keep class code.name.monkey.retromusic.cluster.ClusterTool { *; }
+# Parsed from JSON by Gson (radio station directory)
+-keep class code.name.monkey.retromusic.repository.RadioDirectoryStation { *; }

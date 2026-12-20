@@ -145,8 +145,21 @@ object PreferenceUtil {
         CategoryInfo(CategoryInfo.Category.Playlists, true),
         CategoryInfo(CategoryInfo.Category.Genres, false),
         CategoryInfo(CategoryInfo.Category.Folder, false),
+        CategoryInfo(CategoryInfo.Category.Radio, false),
         CategoryInfo(CategoryInfo.Category.Search, false)
     )
+
+    /**
+     * Tabs added in newer versions are missing from a list that was saved earlier. Add them
+     * (hidden, at the end) so they show up in "Library categories" and can be switched on.
+     */
+    private fun withNewCategories(saved: List<CategoryInfo>): List<CategoryInfo> {
+        val missing = defaultCategories.filter { default ->
+            saved.none { it.category == default.category }
+        }
+        return if (missing.isEmpty()) saved
+        else saved + missing.map { CategoryInfo(it.category, it.visible) }
+    }
 
     var libraryCategory: List<CategoryInfo>
         get() {
@@ -158,7 +171,7 @@ object PreferenceUtil {
                 gson.toJson(defaultCategories, collectionType)
             )
             return try {
-                Gson().fromJson(data, collectionType)
+                withNewCategories(Gson().fromJson<List<CategoryInfo>>(data, collectionType))
             } catch (e: JsonSyntaxException) {
                 e.printStackTrace()
                 return defaultCategories

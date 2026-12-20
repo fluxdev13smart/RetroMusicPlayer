@@ -79,6 +79,7 @@ import code.name.monkey.retromusic.appwidgets.AppWidgetSmall
 import code.name.monkey.retromusic.appwidgets.AppWidgetText
 import code.name.monkey.retromusic.auto.AutoMediaIDHelper
 import code.name.monkey.retromusic.auto.AutoMusicProvider
+import code.name.monkey.retromusic.extensions.isRadioStream
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.toMediaSessionQueue
 import code.name.monkey.retromusic.extensions.uri
@@ -1239,8 +1240,13 @@ class MusicService : MediaBrowserServiceCompat(),
                 savePositionInTrack()
                 serviceScope.launch(IO) {
                     val currentSong = currentSong
-                    HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
-                    if (songPlayCountHelper.shouldBumpPlayCount()) {
+                    // Radio streams are not in the library, so they stay out of history and counts.
+                    if (!currentSong.isRadioStream) {
+                        HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
+                    }
+                    if (!songPlayCountHelper.song.isRadioStream &&
+                        songPlayCountHelper.shouldBumpPlayCount()
+                    ) {
                         SongPlayCountStore.getInstance(this@MusicService)
                             .bumpPlayCount(songPlayCountHelper.song.id)
                     }

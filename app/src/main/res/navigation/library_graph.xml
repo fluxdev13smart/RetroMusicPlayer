@@ -30,6 +30,11 @@
         tools:layout="@layout/fragment_main_recycler" />
 
     <fragment
+        android:id="@+id/action_radio"
+        android:name="code.name.monkey.retromusic.fragments.radio.RadioFragment"
+        tools:layout="@layout/fragment_main_recycler" />
+
+    <fragment
         android:id="@+id/action_folder"
         android:name="code.name.monkey.retromusic.fragments.folder.FoldersFragment"
         tools:layout="@layout/fragment_folder" />

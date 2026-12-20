@@ -10,6 +10,7 @@ import code.name.monkey.retromusic.fragments.albums.AlbumDetailsViewModel
 import code.name.monkey.retromusic.fragments.artists.ArtistDetailsViewModel
 import code.name.monkey.retromusic.fragments.genres.GenreDetailsViewModel
 import code.name.monkey.retromusic.fragments.playlists.PlaylistDetailsViewModel
+import code.name.monkey.retromusic.fragments.radio.RadioViewModel
 import code.name.monkey.retromusic.model.Genre
 import code.name.monkey.retromusic.network.provideDefaultCache
 import code.name.monkey.retromusic.network.provideLastFmRest
@@ -144,12 +145,20 @@ private val dataModule = module {
     single {
         RealLocalDataRepository(get())
     } bind LocalDataRepository::class
+
+    single {
+        RadioRepository(get())
+    }
 }
 
 private val viewModules = module {
 
     viewModel {
         LibraryViewModel(get())
+    }
+
+    viewModel {
+        RadioViewModel(get())
     }
 
     viewModel { (albumId: Long) ->
