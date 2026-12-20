@@ -58,6 +58,7 @@ import code.name.monkey.retromusic.dialogs.SongShareDialog
 import code.name.monkey.retromusic.extensions.currentFragment
 import code.name.monkey.retromusic.extensions.getTintedDrawable
 import code.name.monkey.retromusic.extensions.hide
+import code.name.monkey.retromusic.extensions.isRadioStream
 import code.name.monkey.retromusic.extensions.keepScreenOn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.whichFragment
@@ -88,6 +89,17 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
 
     val libraryViewModel: LibraryViewModel by activityViewModel()
 
+    private val fileOnlyActions = setOf(
+        R.id.action_share,
+        R.id.action_delete_from_device,
+        R.id.action_add_to_playlist,
+        R.id.action_tag_editor,
+        R.id.action_go_to_album,
+        R.id.action_go_to_artist,
+        R.id.action_go_to_genre,
+        R.id.action_set_as_ringtone
+    )
+
     val mainActivity: MainActivity
         get() = activity as MainActivity
 
@@ -97,6 +109,11 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
         item: MenuItem,
     ): Boolean {
         val song = MusicPlayerRemote.currentSong
+        // A radio station is a live stream, not a file in the library, so these options do not apply.
+        if (song.isRadioStream && item.itemId in fileOnlyActions) {
+            showToast(R.string.radio_option_unavailable)
+            return true
+        }
         when (item.itemId) {
             R.id.action_playback_speed -> {
                 PlaybackSpeedDialog.newInstance().show(childFragmentManager, "PLAYBACK_SETTINGS")

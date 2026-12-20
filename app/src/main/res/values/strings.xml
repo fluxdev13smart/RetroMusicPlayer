@@ -570,5 +570,6 @@
     <string name="radio_offline_message">Radio plays over the internet. Connect to Wi-Fi or mobile data and your stations will be right here.</string>
     <string name="radio_try_again">Try again</string>
     <string name="radio_network_settings">Network settings</string>
+    <string name="radio_option_unavailable">This option is not available for radio stations.</string>
     <string name="radio_settings_unavailable">Network settings are not available on this device.</string>
 </resources>
