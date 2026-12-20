@@ -44,7 +44,7 @@ class RadioAdapter(
         binding.menu.isGone = true
         binding.imageTextContainer.cardElevation = 0f
 
-        showIcon(binding.image, binding)
+        showIcon(binding.logo, binding)
         val logo = station.logoUrl ?: return
         Glide.with(activity)
             .load(logo)
@@ -67,7 +67,7 @@ class RadioAdapter(
                     return false
                 }
             })
-            .into(binding.image)
+            .into(binding.logo)
     }
 
     /** The radio icon, drawn like the icon in the Folders list. */
@@ -87,14 +87,14 @@ class RadioAdapter(
     /** A real logo: no tint, and a light card behind it so dark or transparent logos stay readable. */
     private fun showLogo(binding: ItemListBinding) {
         binding.imageTextContainer.setCardBackgroundColor(Color.WHITE)
-        binding.image.clearColorFilter()
-        binding.image.setPadding(activity.dip(R.dimen.list_item_image_logo_padding))
-        binding.image.scaleType = ImageView.ScaleType.FIT_CENTER
+        binding.logo.clearColorFilter()
+        binding.logo.setPadding(activity.dip(R.dimen.list_item_image_logo_padding))
+        binding.logo.scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
-        Glide.with(activity).clear(holder.binding.image)
+        Glide.with(activity).clear(holder.binding.logo)
     }
 
     override fun getItemCount(): Int = dataSet.size
@@ -114,3 +114,7 @@ class RadioAdapter(
         }
     }
 }
+
+/** `image` is a ShapeableImageView on phones and an AppCompatImageView on tablets, so the binding exposes it as a View. */
+private val ItemListBinding.logo: ImageView
+    get() = image as ImageView
