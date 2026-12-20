@@ -168,7 +168,7 @@ class HomeFragment :
             findNavController().navigate(R.id.action_search, null, navOptions)
         }
         val hexColor = String.format("#%06X", 0xFFFFFF and accentColor())
-        val appName = "Flux <font color=$hexColor>Music</font>".parseAsHtml()
+        val appName = "ECH<font color=$hexColor>Ø</font>".parseAsHtml()
         binding.appBarLayout.title = appName
     }
 
