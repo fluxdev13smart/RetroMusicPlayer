@@ -858,6 +858,14 @@ object PreferenceUtil {
     val isCustomFont
         get() = sharedPreferences.getBoolean(CUSTOM_FONT, false)
 
+    /** Which of a radio station's sources is chosen (0 = the first one). */
+    fun radioSourceIndex(station: String): Int =
+        sharedPreferences.getInt("radio_source_" + station.lowercase(), 0)
+
+    fun setRadioSourceIndex(station: String, index: Int) {
+        sharedPreferences.edit().putInt("radio_source_" + station.lowercase(), index).apply()
+    }
+
     val isSnowFalling
         get() = sharedPreferences.getBoolean(SNOWFALL, true)
 

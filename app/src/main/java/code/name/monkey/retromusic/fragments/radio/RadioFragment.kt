@@ -21,12 +21,15 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.base.AbsRecyclerViewFragment
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.RadioStation
+import code.name.monkey.retromusic.repository.RadioRepository
+import org.koin.android.ext.android.inject
 import com.google.android.material.button.MaterialButton
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class RadioFragment : AbsRecyclerViewFragment<RadioAdapter, LinearLayoutManager>() {
 
     private val radioViewModel: RadioViewModel by viewModel()
+    private val radioRepository: RadioRepository by inject()
 
     private var offlineView: View? = null
     private var pulses: List<Animator> = emptyList()
@@ -177,7 +180,16 @@ class RadioFragment : AbsRecyclerViewFragment<RadioAdapter, LinearLayoutManager>
 
     override fun createAdapter(): RadioAdapter {
         val dataSet: List<RadioStation> = adapter?.dataSet ?: emptyList()
-        return RadioAdapter(requireActivity(), dataSet) { station -> playStation(station) }
+        return RadioAdapter(
+            requireActivity(),
+            dataSet,
+            onStationClick = { station -> playStation(station) },
+            onSourcesClick = { station ->
+                RadioSources.showDialog(this, radioRepository, station) {
+                    adapter?.swapDataSet(radioRepository.cachedStations())
+                }
+            }
+        )
     }
 
     /**
@@ -189,10 +201,6 @@ class RadioFragment : AbsRecyclerViewFragment<RadioAdapter, LinearLayoutManager>
             requireContext().showToast(R.string.radio_unavailable)
             return
         }
-        val label = getString(R.string.radio)
-        val playable = (adapter?.dataSet ?: listOf(station)).filter { it.streamUrl != null }
-        val queue = playable.map { it.toSong(label) }
-        val start = playable.indexOfFirst { it.name == station.name }.coerceAtLeast(0)
-        MusicPlayerRemote.openQueue(queue, start, true)
+        RadioSources.play(this, adapter?.dataSet ?: listOf(station), station)
     }
 }

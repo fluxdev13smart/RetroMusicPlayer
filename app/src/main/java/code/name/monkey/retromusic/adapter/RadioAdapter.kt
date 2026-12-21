@@ -29,7 +29,8 @@ import com.bumptech.glide.request.target.Target
 class RadioAdapter(
     private val activity: FragmentActivity,
     var dataSet: List<RadioStation>,
-    private val onStationClick: (RadioStation) -> Unit
+    private val onStationClick: (RadioStation) -> Unit,
+    private val onSourcesClick: (RadioStation) -> Unit = {}
 ) : RecyclerView.Adapter<RadioAdapter.ViewHolder>() {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -41,7 +42,9 @@ class RadioAdapter(
         val binding = holder.binding
         binding.title.text = station.name
         binding.text.text = station.frequency ?: activity.getString(R.string.radio)
-        binding.menu.isGone = true
+        // Only a station with several sources has a menu: it opens the source switcher.
+        binding.menu.isGone = !station.hasSources
+        binding.menu.setOnClickListener { onSourcesClick(station) }
         binding.imageTextContainer.cardElevation = 0f
 
         showIcon(binding.logo, binding)

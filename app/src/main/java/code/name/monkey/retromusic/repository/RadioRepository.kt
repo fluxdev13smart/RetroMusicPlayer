@@ -1,6 +1,8 @@
 package code.name.monkey.retromusic.repository
 
+import code.name.monkey.retromusic.model.RadioSource
 import code.name.monkey.retromusic.model.RadioStation
+import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RadioLogos
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
@@ -37,10 +39,10 @@ class RadioDirectoryStation(
         get() = (urlResolved?.takeIf { it.isNotBlank() } ?: url)?.trim()
 
     /** Plain http(s) audio streams only (the player cannot open HLS playlists or rtmp). */
-    fun isPlayable(): Boolean {
+    fun isPlayable(requireUae: Boolean = true): Boolean {
         val address = address ?: return false
         return !name.isNullOrBlank() &&
-                countryCode.equals("AE", ignoreCase = true) &&
+                (!requireUae || countryCode.equals("AE", ignoreCase = true)) &&
                 lastCheckOk != 0 &&
                 hls != 1 &&
                 !address.contains(".m3u8", ignoreCase = true) &&
@@ -59,7 +61,9 @@ class RadioRepository(baseClient: OkHttpClient) {
         val frequency: String,
         val searchNames: List<String>,
         val fallbackUrl: String?,
-        val logoUrl: String? = null
+        val logoUrl: String? = null,
+        /** Also gather the same station's other addresses, so the listener can switch. */
+        val multiSource: Boolean = false
     )
 
     private val client = baseClient.newBuilder()
@@ -111,15 +115,27 @@ class RadioRepository(baseClient: OkHttpClient) {
             .distinctBy { it.address }
 
         val pinned = PINNED.map { pin ->
-            val match = directory.firstOrNull { it.matches(pin) }
-                // Not in the list: look it up by name, but only when the directory answered at
-                // all (otherwise this would just wait for another timeout).
-                ?: if (country != null) searchByName(pin) else null
+            val found = directory.filter { it.matches(pin) }.toMutableList()
+            if (country != null) {
+                if (pin.multiSource) {
+                    found += searchAllSources(pin)
+                } else if (found.isEmpty()) {
+                    searchByName(pin)?.let { found += it }
+                }
+            }
+            val addresses = (found.mapNotNull { it.address } + listOfNotNull(pin.fallbackUrl))
+                .distinct()
+                .take(MAX_SOURCES)
+            val sources = addresses.mapIndexed { index, url ->
+                RadioSource(sourceLabel(index, url), url)
+            }
+            val chosen = sources.getOrNull(PreferenceUtil.radioSourceIndex(pin.name)) ?: sources.firstOrNull()
             RadioStation(
                 pin.name,
                 pin.frequency,
-                match?.address ?: pin.fallbackUrl,
-                pin.logoUrl ?: match?.logo
+                chosen?.url,
+                pin.logoUrl ?: found.firstNotNullOfOrNull { it.logo },
+                if (pin.multiSource) sources else emptyList()
             )
         }
 
@@ -139,6 +155,50 @@ class RadioRepository(baseClient: OkHttpClient) {
         }
         stations.forEach { RadioLogos.put(it.streamUrl, it.logoUrl) }
         return RadioListing(stations, directoryReached = country != null)
+    }
+
+    /**
+     * Other addresses of the same station. These are not limited to UAE-registered entries,
+     * because the same Dubai station is often listed under another country by whoever added it.
+     */
+    private fun searchAllSources(pin: Pinned): List<RadioDirectoryStation> {
+        val result = mutableListOf<RadioDirectoryStation>()
+        for (searchName in pin.searchNames) {
+            val found = fetch(
+                listOf("stations", "byname", searchName),
+                mapOf("hidebroken" to "true", "order" to "votes", "reverse" to "true", "limit" to "30")
+            ) ?: return result
+            result += found.filter {
+                it.isPlayable(requireUae = false) &&
+                        it.matches(pin) &&
+                        !it.name.orEmpty().contains(" tv", ignoreCase = true)
+            }
+        }
+        return result
+    }
+
+    private fun sourceLabel(index: Int, url: String): String {
+        val host = try {
+            java.net.URI(url).host?.removePrefix("www.")
+        } catch (e: Exception) {
+            null
+        }
+        return if (host.isNullOrBlank()) "Source ${index + 1}" else "Source ${index + 1} · $host"
+    }
+
+    /** The stations from the last load, if any (used by the player to find a station's sources). */
+    fun cachedStations(): List<RadioStation> = cached?.stations.orEmpty()
+
+    /** Remembers the chosen source of [station] and returns the station set to it. */
+    fun selectSource(station: RadioStation, index: Int): RadioStation? {
+        val source = station.sources.getOrNull(index) ?: return null
+        PreferenceUtil.setRadioSourceIndex(station.name, index)
+        val updated = station.copy(streamUrl = source.url)
+        RadioLogos.put(source.url, station.logoUrl)
+        cached = cached?.let { listing ->
+            listing.copy(stations = listing.stations.map { if (it.name == station.name) updated else it })
+        }
+        return updated
     }
 
     /** Searches the directory, always limited to stations registered in the UAE. */
@@ -201,6 +261,7 @@ class RadioRepository(baseClient: OkHttpClient) {
         FREQUENCY.find(name)?.value?.replace(',', '.')?.let { "$it FM" }
 
     companion object {
+        private const val MAX_SOURCES = 6
         private const val CACHE_MILLIS = 6 * 60 * 60 * 1000L
 
         private val SERVERS = listOf(
@@ -231,7 +292,8 @@ class RadioRepository(baseClient: OkHttpClient) {
                 name = "Noor Dubai",
                 frequency = "93.9 FM",
                 searchNames = listOf("Noor Dubai", "Noor FM Dubai", "نور دبي"),
-                fallbackUrl = null
+                fallbackUrl = null,
+                multiSource = true
             )
         )
     }

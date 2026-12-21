@@ -1,10 +1,12 @@
 package code.name.monkey.retromusic.service
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -17,7 +19,10 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -45,13 +50,24 @@ object FloatingMiniPlayer {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var serviceRef: WeakReference<MusicService>? = null
 
-    private var rootView: LinearLayout? = null
+    private var rootView: FrameLayout? = null
     private var params: WindowManager.LayoutParams? = null
     private var titleView: TextView? = null
     private var artistView: TextView? = null
     private var artView: ImageView? = null
     private var playPauseView: ImageView? = null
     private var shownSongId = Long.MIN_VALUE
+
+    // Collapsed = just the cover as a small round logo. Expanded = the card with the controls.
+    private var expanded = false
+    private var expandAnimator: ValueAnimator? = null
+    private var snapAnimator: ValueAnimator? = null
+    private var setExpansion: ((Float) -> Unit)? = null
+    private var collapsedX = 0
+    private var collapsedY = 0
+
+    private const val IDLE_COLLAPSE_MS = 3000L
+    private val collapseRunnable = Runnable { collapse() }
 
     private var appInForeground = true
     private var dismissedUntilNextForeground = false
@@ -204,27 +220,57 @@ object FloatingMiniPlayer {
         }
     }
 
+    /** The overlay root; reports every touch so the 3-second "idle" timer can start over. */
+    private class TouchAwareFrame(context: Context, private val onTouched: () -> Unit) :
+        FrameLayout(context) {
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            onTouched()
+            return super.dispatchTouchEvent(ev)
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun createView(service: MusicService) {
         val context = service.applicationContext
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val density = context.resources.displayMetrics.density
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density
         fun px(value: Int) = (value * density).toInt()
+        fun pxf(value: Float) = value * density
 
-        val container = LinearLayout(context).apply {
+        val shadowRoom = px(8)
+        val collapsedSize = px(56)
+        val expandedWidth = px(340)
+        val expandedHeight = px(64)
+        val windowCollapsed = collapsedSize + shadowRoom * 2
+        val windowExpanded = expandedWidth + shadowRoom * 2
+        val edgeMargin = px(4)
+        val easing = PathInterpolator(0.2f, 0f, 0f, 1f)
+
+        val cardBackground = GradientDrawable().apply {
+            cornerRadius = pxf(28f)
+            setColor(Color.parseColor("#F2212121"))
+            setStroke(px(1), Color.parseColor("#33FFFFFF"))
+        }
+        val card = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(px(8), px(8), px(8), px(8))
-            background = GradientDrawable().apply {
-                cornerRadius = px(16).toFloat()
-                setColor(Color.parseColor("#E6212121"))
-            }
-            elevation = px(8).toFloat()
+            background = cardBackground
+            clipToOutline = true
+            elevation = pxf(8f)
+            setPadding(px(4), px(4), px(4), px(4))
         }
 
+        var artRadius = pxf(24f)
         val art = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             layoutParams = LinearLayout.LayoutParams(px(48), px(48))
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, artRadius)
+                }
+            }
+            clipToOutline = true
         }
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -265,19 +311,31 @@ object FloatingMiniPlayer {
         val next = button(R.drawable.ic_skip_next, "Next") {
             service.playNextSong(true)
         }
+        // The X closes the player completely; it does not shrink back to the logo.
         val close = button(R.drawable.ic_close, "Close") {
             dismissedUntilNextForeground = true
             removeView()
         }
 
-        container.addView(art)
-        container.addView(texts)
-        container.addView(previous)
-        container.addView(playPause)
-        container.addView(next)
-        container.addView(close)
+        val controls = listOf<View>(texts, previous, playPause, next, close)
+        card.addView(art)
+        controls.forEach { card.addView(it) }
+
+        val root = TouchAwareFrame(context) {
+            if (expanded) scheduleCollapse()
+        }.apply {
+            setPadding(shadowRoom, shadowRoom, shadowRoom, shadowRoom)
+            clipChildren = false
+            clipToPadding = false
+        }
+        root.addView(card, FrameLayout.LayoutParams(collapsedSize, collapsedSize))
 
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val maxY = (metrics.heightPixels - windowCollapsed).coerceAtLeast(0)
+        collapsedX = prefs.getInt(KEY_X, edgeMargin)
+            .coerceIn(0, (metrics.widthPixels - windowCollapsed).coerceAtLeast(0))
+        collapsedY = prefs.getInt(KEY_Y, px(120)).coerceIn(0, maxY)
+
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -291,13 +349,61 @@ object FloatingMiniPlayer {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt(KEY_X, px(16))
-            y = prefs.getInt(KEY_Y, px(120))
+            x = collapsedX
+            y = collapsedY
         }
 
-        // Drag by touching the cover or the text; a tap without movement opens the app.
+        fun updateWindow() {
+            try {
+                windowManager.updateViewLayout(root, layoutParams)
+            } catch (_: Exception) {
+            }
+        }
+
+        /** 0 = the round logo, 1 = the full card. Everything moves together from this one value. */
+        val expandedX = {
+            collapsedX.coerceAtMost(metrics.widthPixels - windowExpanded - edgeMargin).coerceAtLeast(0)
+        }
+        var progress = 0f
+        fun applyExpansion(t: Float) {
+            progress = t
+            val size = card.layoutParams as FrameLayout.LayoutParams
+            size.width = (collapsedSize + (expandedWidth - collapsedSize) * t).toInt()
+            size.height = (collapsedSize + (expandedHeight - collapsedSize) * t).toInt()
+            card.layoutParams = size
+            val padding = (px(4) + px(4) * t).toInt()
+            card.setPadding(padding, padding, padding, padding)
+            cardBackground.cornerRadius = pxf(28f) - pxf(12f) * t
+            artRadius = pxf(24f) - pxf(14f) * t
+            art.invalidateOutline()
+            card.invalidateOutline()
+            val controlsAlpha = ((t - 0.3f) / 0.7f).coerceIn(0f, 1f)
+            controls.forEach {
+                it.alpha = controlsAlpha
+                it.visibility = if (t <= 0f) View.INVISIBLE else View.VISIBLE
+            }
+            layoutParams.x = (collapsedX + (expandedX() - collapsedX) * t).toInt()
+            layoutParams.y = (collapsedY - px(4) * t).toInt()
+            updateWindow()
+        }
+
+        fun animateTo(target: Float) {
+            expandAnimator?.cancel()
+            val animator = ValueAnimator.ofFloat(progress, target).apply {
+                duration = if (target > progress) 300L else 260L
+                interpolator = easing
+                addUpdateListener { applyExpansion(it.animatedValue as Float) }
+            }
+            expandAnimator = animator
+            animator.start()
+        }
+        setExpansion = { target -> animateTo(target) }
+        applyExpansion(0f)
+
+        // Drag by touching the card; a tap without movement expands the logo, or opens the app
+        // when the card is already open.
         val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-        val dragListener = object : View.OnTouchListener {
+        card.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
             private var startY = 0
             private var touchX = 0f
@@ -305,13 +411,17 @@ object FloatingMiniPlayer {
             private var moved = false
 
             override fun onTouch(v: View, event: MotionEvent): Boolean {
+                // Taps and drags wait for the open/close animation to finish.
+                if (expandAnimator?.isRunning == true) return true
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        snapAnimator?.cancel()
                         startX = layoutParams.x
                         startY = layoutParams.y
                         touchX = event.rawX
                         touchY = event.rawY
                         moved = false
+                        v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
                     }
 
                     MotionEvent.ACTION_MOVE -> {
@@ -322,40 +432,87 @@ object FloatingMiniPlayer {
                         }
                         if (moved) {
                             layoutParams.x = startX + dx.toInt()
-                            layoutParams.y = startY + dy.toInt()
-                            try {
-                                windowManager.updateViewLayout(container, layoutParams)
-                            } catch (_: Exception) {
-                            }
+                            layoutParams.y = (startY + dy.toInt()).coerceIn(0, maxY)
+                            updateWindow()
                         }
                     }
 
-                    MotionEvent.ACTION_UP -> {
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                        if (event.action == MotionEvent.ACTION_CANCEL) return true
                         if (moved) {
-                            prefs.edit()
-                                .putInt(KEY_X, layoutParams.x)
-                                .putInt(KEY_Y, layoutParams.y)
-                                .apply()
-                        } else {
+                            // The logo rests against the nearer side of the screen.
+                            val width = if (expanded) windowExpanded else windowCollapsed
+                            val centre = layoutParams.x + width / 2
+                            val toLeft = centre < metrics.widthPixels / 2
+                            collapsedX = if (toLeft) edgeMargin
+                            else metrics.widthPixels - windowCollapsed - edgeMargin
+                            collapsedY = layoutParams.y + if (expanded) px(4) else 0
+                            prefs.edit().putInt(KEY_X, collapsedX).putInt(KEY_Y, collapsedY).apply()
+                            // Glide to the resting place; the open card first fits on screen.
+                            val targetX = if (expanded) expandedX() else collapsedX
+                            val targetY = if (expanded) collapsedY - px(4) else layoutParams.y
+                            val fromX = layoutParams.x
+                            val fromY = layoutParams.y
+                            snapAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                                duration = 240
+                                interpolator = easing
+                                addUpdateListener {
+                                    val f = it.animatedValue as Float
+                                    layoutParams.x = (fromX + (targetX - fromX) * f).toInt()
+                                    layoutParams.y = (fromY + (targetY - fromY) * f).toInt()
+                                    updateWindow()
+                                }
+                                start()
+                            }
+                            if (expanded) scheduleCollapse()
+                        } else if (expanded) {
                             openApp(context)
+                        } else {
+                            expand()
                         }
                     }
                 }
                 return true
             }
-        }
-        art.setOnTouchListener(dragListener)
-        texts.setOnTouchListener(dragListener)
+        })
 
-        windowManager.addView(container, layoutParams)
+        windowManager.addView(root, layoutParams)
 
-        rootView = container
+        // Appears with a short fade and grow instead of popping in.
+        card.alpha = 0f
+        card.scaleX = 0.8f
+        card.scaleY = 0.8f
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(easing).start()
+
+        expanded = false
+        rootView = root
         params = layoutParams
         titleView = title
         artistView = artist
         artView = art
         playPauseView = playPause
         shownSongId = Long.MIN_VALUE
+    }
+
+    private fun expand() {
+        if (expanded) return
+        expanded = true
+        setExpansion?.invoke(1f)
+        scheduleCollapse()
+    }
+
+    private fun collapse() {
+        if (!expanded) return
+        expanded = false
+        mainHandler.removeCallbacks(collapseRunnable)
+        setExpansion?.invoke(0f)
+    }
+
+    /** Starts the 3-second countdown again; the card shrinks back to the logo when it ends. */
+    private fun scheduleCollapse() {
+        mainHandler.removeCallbacks(collapseRunnable)
+        mainHandler.postDelayed(collapseRunnable, IDLE_COLLAPSE_MS)
     }
 
     private fun openApp(context: Context) {
@@ -373,6 +530,13 @@ object FloatingMiniPlayer {
             windowManager.removeViewImmediate(view)
         } catch (_: Exception) {
         }
+        mainHandler.removeCallbacks(collapseRunnable)
+        expandAnimator?.cancel()
+        snapAnimator?.cancel()
+        expandAnimator = null
+        snapAnimator = null
+        setExpansion = null
+        expanded = false
         rootView = null
         params = null
         titleView = null

@@ -59,6 +59,8 @@ import code.name.monkey.retromusic.extensions.currentFragment
 import code.name.monkey.retromusic.extensions.getTintedDrawable
 import code.name.monkey.retromusic.extensions.hide
 import code.name.monkey.retromusic.extensions.isRadioStream
+import code.name.monkey.retromusic.fragments.radio.RadioSources
+import code.name.monkey.retromusic.repository.RadioRepository
 import code.name.monkey.retromusic.extensions.keepScreenOn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.whichFragment
@@ -227,6 +229,14 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
                 return true
             }
 
+            R.id.action_radio_source -> {
+                val repository = get<RadioRepository>()
+                repository.cachedStations().firstOrNull { it.id == song.id }?.let {
+                    RadioSources.showDialog(this, repository, it)
+                }
+                return true
+            }
+
             R.id.action_floating_player -> {
                 FloatingMiniPlayer.toggle(requireActivity())
                 item.title = FloatingMiniPlayer.menuTitle(requireContext())
@@ -295,6 +305,7 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
 
     override fun onPlayingMetaChanged() {
         updateIsFavorite()
+        updateRadioSourceItem()
     }
 
     override fun onFavoriteStateChanged() {
@@ -396,6 +407,14 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
         }
     }
 
+    /** "Switch source" shows only while a radio station with several sources is playing. */
+    private fun updateRadioSourceItem() {
+        val song = MusicPlayerRemote.currentSong
+        val multiSource = song.isRadioStream &&
+                get<RadioRepository>().cachedStations().any { it.id == song.id && it.hasSources }
+        playerToolbar()?.menu?.findItem(R.id.action_radio_source)?.isVisible = multiSource
+    }
+
     override fun onDestroyView() {
         snowOverlay?.stopFalling()
         snowOverlay = null
@@ -410,6 +429,7 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
         FloatingMiniPlayer.finishPendingEnable(requireContext())
         playerToolbar()?.menu?.findItem(R.id.action_floating_player)?.title =
             FloatingMiniPlayer.menuTitle(requireContext())
+        updateRadioSourceItem()
         val nps = PreferenceUtil.nowPlayingScreen
 
         if (nps == NowPlayingScreen.Circle || nps == NowPlayingScreen.Peek || nps == NowPlayingScreen.Tiny) {

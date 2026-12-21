@@ -1,5 +1,8 @@
 package code.name.monkey.retromusic.model
 
+/** One address a station can be listened on; some stations have several to switch between. */
+data class RadioSource(val label: String, val url: String)
+
 /**
  * A live radio station. [streamUrl] is null when no working stream address could be found
  * (the station is still listed, and tapping it says it is unavailable). [logoUrl] is the
@@ -9,8 +12,16 @@ data class RadioStation(
     val name: String,
     val frequency: String?,
     val streamUrl: String?,
-    val logoUrl: String? = null
+    val logoUrl: String? = null,
+    /** Every address this station can be heard on; [streamUrl] is the one currently chosen. */
+    val sources: List<RadioSource> = emptyList()
 ) {
+
+    val hasSources: Boolean
+        get() = sources.size > 1
+
+    val selectedSourceIndex: Int
+        get() = sources.indexOfFirst { it.url == streamUrl }.coerceAtLeast(0)
 
     /** Stable id for lists. Always negative so it can never clash with a MediaStore song id. */
     val id: Long
