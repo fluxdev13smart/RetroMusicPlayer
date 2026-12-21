@@ -312,7 +312,12 @@ class CirclePlayerFragment : AbsPlayerFragment(R.layout.fragment_circle_player),
         })
     }
 
+    private var streamViewsHidden = false
+
     override fun onStreamState(isStream: Boolean) {
+        // Only act when it changes, so views a layout hides on purpose stay as they are.
+        if (isStream == streamViewsHidden) return
+        streamViewsHidden = isStream
         // A live radio stream has no length, so there is nothing to seek in.
         val visibility = if (isStream) View.GONE else View.VISIBLE
         binding.progressSlider.visibility = visibility
