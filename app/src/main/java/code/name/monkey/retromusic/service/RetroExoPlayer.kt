@@ -14,9 +14,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.extensions.isRadioStream
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.RadioFailover
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
@@ -34,6 +36,9 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         .setAudioAttributes(audioAttributes, false)
         .build()
     override var callbacks: PlaybackCallbacks? = null
+
+    /** The radio station being loaded or played, so a failing source can be replaced. */
+    private var currentRadioSong: Song? = null
 
     /**
      * @return True if the player is ready to go, false otherwise
@@ -55,6 +60,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         completion: (success: Boolean) -> Unit,
     ) {
         isInitialized = false
+        currentRadioSong = song.takeIf { it.isRadioStream }
         val mediaItem = MediaItem.fromUri(song.uri)
         try {
             Handler(Looper.getMainLooper()).post {
@@ -67,6 +73,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
                         if (state == Player.STATE_READY) {
                             player.removeListener(this)
                             isInitialized = true
+                            if (song.isRadioStream) RadioFailover.reset()
                             completion(true)
                         }
                     }
@@ -233,7 +240,12 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
             .setAudioAttributes(audioAttributes, false)
             .build()
         player.setWakeMode(C.WAKE_MODE_LOCAL)
-        context.showToast(R.string.unplayable_file)
+        val failedRadio = currentRadioSong
+        currentRadioSong = null
+        // A radio station with other sources tries the next one by itself.
+        if (failedRadio == null || !RadioFailover.onStreamFailed(context, failedRadio)) {
+            context.showToast(R.string.unplayable_file)
+        }
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

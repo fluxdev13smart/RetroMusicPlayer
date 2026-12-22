@@ -572,6 +572,8 @@
     <string name="radio_network_settings">Network settings</string>
     <string name="radio_option_unavailable">This option is not available for radio stations.</string>
     <string name="radio_source">Radio source</string>
+    <string name="radio_source_failed">That source did not work, trying another…</string>
+    <string name="radio_sources_exhausted">None of the sources are working right now.</string>
     <string name="radio_source_menu">Switch source</string>
     <string name="radio_settings_unavailable">Network settings are not available on this device.</string>
 </resources>

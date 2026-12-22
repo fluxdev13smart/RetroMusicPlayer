@@ -5,6 +5,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.materialDialog
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.RadioStation
+import code.name.monkey.retromusic.repository.RadioFailover
 import code.name.monkey.retromusic.repository.RadioRepository
 
 /** Playing radio stations and switching between the sources of a station. */
@@ -15,6 +16,7 @@ object RadioSources {
      * queue, so the next and previous buttons switch between stations.
      */
     fun play(fragment: Fragment, stations: List<RadioStation>, station: RadioStation) {
+        RadioFailover.reset()
         val label = fragment.getString(R.string.radio)
         val playable = stations.filter { it.streamUrl != null }
         val queue = playable.map { it.toSong(label) }
