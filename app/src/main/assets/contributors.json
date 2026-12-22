@@ -40,5 +40,17 @@
     "summary": "App Logo & Banners",
     "link": "https://dribbble.com/haythemgataa",
     "image": "haythem.jpg"
+  },
+  {
+    "name": "Saeid",
+    "summary": "ECHØ Idea, Design & Direction",
+    "link": "https://github.com/fluxdev13smart",
+    "image": "saeid.jpg"
+  },
+  {
+    "name": "Claude",
+    "summary": "Radio, Floating Player & Rebrand Development",
+    "link": "https://claude.ai",
+    "image": "claude.jpg"
   }
 ]
