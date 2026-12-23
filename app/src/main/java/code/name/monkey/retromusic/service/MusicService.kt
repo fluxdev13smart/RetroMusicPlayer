@@ -70,6 +70,7 @@ import code.name.monkey.retromusic.activities.LockScreenActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.extensions.albumArtUri
 import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.util.RadioProfile
 import code.name.monkey.retromusic.appwidgets.AppWidgetBig
 import code.name.monkey.retromusic.appwidgets.AppWidgetCard
 import code.name.monkey.retromusic.appwidgets.AppWidgetCircle
@@ -713,13 +714,18 @@ class MusicService : MediaBrowserServiceCompat(),
             }
 
             CROSS_FADE_DURATION -> {
-                val progress = songProgressMillis
-                val wasPlaying = isPlaying
+                // A live radio stream never uses cross-fade (it has no end to fade out of), and
+                // reopening it here is what crashed. The change is applied when the next song
+                // opens (see openCurrent).
+                if (!currentSong.isRadioStream) {
+                    val progress = songProgressMillis
+                    val wasPlaying = isPlaying
 
-                if (playbackManager.maybeSwitchToCrossFade(crossFadeDuration)) {
-                    restorePlaybackState(wasPlaying, progress)
-                } else {
-                    playbackManager.setCrossFadeDuration(crossFadeDuration)
+                    if (playbackManager.maybeSwitchToCrossFade(crossFadeDuration)) {
+                        restorePlaybackState(wasPlaying, progress)
+                    } else {
+                        playbackManager.setCrossFadeDuration(crossFadeDuration)
+                    }
                 }
             }
 
@@ -880,6 +886,8 @@ class MusicService : MediaBrowserServiceCompat(),
         serviceScope.launch(if (playbackManager.isLocalPlayback) Default else Main) {
             openTrackAndPrepareNextAt(position) { success ->
                 if (success) {
+                    playbackManager.softStartNext =
+                        PreferenceUtil.isSoftSongChange && !currentSong.isRadioStream
                     play()
                 } else {
                     runOnUiThread {
@@ -1223,6 +1231,8 @@ class MusicService : MediaBrowserServiceCompat(),
             }
 
             META_CHANGED -> {
+                // Radio and music each have their own player settings.
+                RadioProfile.onPlayingKind(currentSong.isRadioStream)
                 updateCluster()
                 attachEqualizer()
                 FloatingMiniPlayer.refresh()
@@ -1406,9 +1416,22 @@ class MusicService : MediaBrowserServiceCompat(),
             trackEndedByCrossfade = false
             false
         }
+        // Radio streams use the plain player; music uses the cross-fade player when it is on.
+        // The player is swapped here, right before the song opens, so no other state is lost.
+        if (playbackManager.isLocalPlayback &&
+            playbackManager.maybeSwitchToCrossFade(if (currentSong.isRadioStream) 0 else crossFadeDuration)
+        ) {
+            playbackManager.setCallbacks(this)
+            playbackManager.setCrossFadeDuration(crossFadeDuration)
+        }
         playbackManager.setDataSource(currentSong, force) { success ->
             completion(success)
         }
+    }
+
+    /** Sets the player volume (0 to 1). Used by Radio Scan to fade between stations. */
+    fun setPlaybackVolume(volume: Float) {
+        playbackManager.playback?.setVolume(volume.coerceIn(0f, 1f))
     }
 
     fun switchToLocalPlayback() {

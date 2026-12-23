@@ -171,3 +171,8 @@ const val AUTO_START_PLAYBACK = "auto_start_playback"
 const val AUTO_START_DELAY = "auto_start_delay"
 const val AUTO_START_VOLUME = "auto_start_volume"
 const val CLUSTER_TEST = "cluster_test"
+
+const val RADIO_FAVORITES = "radio_favorites"
+const val RADIO_SCAN_SECONDS = "radio_scan_seconds"
+const val RADIO_CUSTOM_NOOR = "radio_custom_noor"
+const val SOFT_SONG_CHANGE = "soft_song_change"

@@ -12,11 +12,16 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.playback.Playback
 import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.fragments.radio.RadioScanner
 
 
 class PlaybackManager(val context: Context) {
 
     var playback: Playback? = null
+
+    /** Set when a new song was just opened: its start is softened (see AudioFader.startSoftStart). */
+    @Volatile
+    var softStartNext = false
     private var playbackLocation = PlaybackLocation.LOCAL
 
     val isLocalPlayback get() = playbackLocation == PlaybackLocation.LOCAL
@@ -59,11 +64,16 @@ class PlaybackManager(val context: Context) {
                 onNotInitialized()
             } else {
                 openAudioEffectSession()
-                if (playbackLocation == PlaybackLocation.LOCAL) {
+                val softStart = softStartNext
+                softStartNext = false
+                // While Radio Scan runs, the scanner controls the volume itself.
+                if (playbackLocation == PlaybackLocation.LOCAL && !RadioScanner.isActive) {
                     if (playback is CrossFadePlayer) {
                         if (!(playback as CrossFadePlayer).isCrossFading) {
                             AudioFader.startFadeAnimator(playback!!, true)
                         }
+                    } else if (softStart && PreferenceUtil.audioFadeDuration == 0) {
+                        AudioFader.startSoftStart(playback!!)
                     } else {
                         AudioFader.startFadeAnimator(playback!!, true)
                     }

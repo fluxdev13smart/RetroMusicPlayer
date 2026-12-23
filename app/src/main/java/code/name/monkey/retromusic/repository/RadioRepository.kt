@@ -83,7 +83,9 @@ class RadioRepository(baseClient: OkHttpClient) {
     suspend fun stations(forceRefresh: Boolean = false): RadioListing =
         withContext(Dispatchers.IO) {
             val listing = cached
-            val fresh = System.currentTimeMillis() - cachedAt < CACHE_MILLIS
+            val missingPinned = listing?.stations?.any { it.streamUrl == null } == true
+            val fresh = System.currentTimeMillis() - cachedAt <
+                    (if (missingPinned) RETRY_MILLIS else CACHE_MILLIS)
             if (!forceRefresh && listing != null && listing.directoryReached && fresh) {
                 return@withContext listing
             }
@@ -123,12 +125,15 @@ class RadioRepository(baseClient: OkHttpClient) {
                     searchByName(pin)?.let { found += it }
                 }
             }
+            val custom = if (pin.multiSource) customAddress() else null
             val addresses = (found.mapNotNull { it.address } + listOfNotNull(pin.fallbackUrl))
+                .filter { it != custom }
                 .distinct()
                 .take(MAX_SOURCES)
-            val sources = addresses.mapIndexed { index, url ->
-                RadioSource(sourceLabel(index, url), url)
-            }
+            val sources = listOfNotNull(custom?.let { RadioSource("Custom address", it) }) +
+                    addresses.mapIndexed { index, url ->
+                        RadioSource(sourceLabel(index, url), url)
+                    }
             val chosen = sources.getOrNull(PreferenceUtil.radioSourceIndex(pin.name)) ?: sources.firstOrNull()
             RadioStation(
                 pin.name,
@@ -184,6 +189,17 @@ class RadioRepository(baseClient: OkHttpClient) {
             null
         }
         return if (host.isNullOrBlank()) "Source ${index + 1}" else "Source ${index + 1} · $host"
+    }
+
+    /** The stream address typed in Radio settings for Noor Dubai, if it looks like a web address. */
+    private fun customAddress(): String? =
+        PreferenceUtil.radioCustomNoor.takeIf {
+            it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+        }
+
+    /** Forget the loaded list so the next request reads the directory again. */
+    fun invalidate() {
+        cachedAt = 0L
     }
 
     /** The stations from the last load, if any (used by the player to find a station's sources). */
@@ -263,6 +279,8 @@ class RadioRepository(baseClient: OkHttpClient) {
     companion object {
         private const val MAX_SOURCES = 6
         private const val CACHE_MILLIS = 6 * 60 * 60 * 1000L
+        /** A station that has no working address is looked up again after this long. */
+        private const val RETRY_MILLIS = 10 * 60 * 1000L
 
         private val SERVERS = listOf(
             "all.api.radio-browser.info",

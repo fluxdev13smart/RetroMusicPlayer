@@ -9,12 +9,18 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
+import code.name.monkey.appthemehelper.common.ATHToolbarActivity
+import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.util.RadioFavorites
 import code.name.monkey.retromusic.adapter.RadioAdapter
 import code.name.monkey.retromusic.extensions.accentColor
 import code.name.monkey.retromusic.extensions.showToast
@@ -34,6 +40,9 @@ class RadioFragment : AbsRecyclerViewFragment<RadioAdapter, LinearLayoutManager>
     private var offlineView: View? = null
     private var pulses: List<Animator> = emptyList()
 
+    /** The stations in the order the directory gave them; favourites are moved up from here. */
+    private var baseOrder: List<RadioStation> = emptyList()
+
     private var networkOnline = true
     private var reachedWhileOffline = false
     private var awaitingRetry = false
@@ -51,8 +60,13 @@ class RadioFragment : AbsRecyclerViewFragment<RadioAdapter, LinearLayoutManager>
         super.onViewCreated(view, savedInstanceState)
         setUpOfflinePage()
 
+        RadioScanner.scanning.observe(viewLifecycleOwner) {
+            requireActivity().invalidateOptionsMenu()
+        }
+
         radioViewModel.listing.observe(viewLifecycleOwner) { listing ->
-            adapter?.swapDataSet(listing.stations)
+            baseOrder = listing.stations
+            adapter?.swapDataSet(RadioFavorites.sorted(baseOrder))
             if (awaitingRetry) {
                 awaitingRetry = false
                 if (listing.directoryReached) {
@@ -186,10 +200,46 @@ class RadioFragment : AbsRecyclerViewFragment<RadioAdapter, LinearLayoutManager>
             onStationClick = { station -> playStation(station) },
             onSourcesClick = { station ->
                 RadioSources.showDialog(this, radioRepository, station) {
-                    adapter?.swapDataSet(radioRepository.cachedStations())
+                    baseOrder = radioRepository.cachedStations()
+                    adapter?.swapDataSet(RadioFavorites.sorted(baseOrder))
                 }
+            },
+            onFavoriteClick = { station ->
+                RadioFavorites.toggle(station)
+                adapter?.swapDataSet(RadioFavorites.sorted(baseOrder))
             }
         )
+    }
+
+    override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
+        super.onCreateMenu(menu, inflater)
+        menu.add(Menu.NONE, R.id.action_radio_scan, 0, R.string.radio_scan)
+            .setIcon(R.drawable.ic_radio_scan)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        ToolbarContentTintHelper.handleOnCreateOptionsMenu(
+            requireContext(),
+            toolbar,
+            menu,
+            ATHToolbarActivity.getToolbarBackgroundColor(toolbar)
+        )
+    }
+
+    override fun onPrepareMenu(menu: Menu) {
+        // The Scan button becomes a Stop button while scanning.
+        menu.findItem(R.id.action_radio_scan)?.apply {
+            val scanning = RadioScanner.isActive
+            setIcon(if (scanning) R.drawable.ic_radio_scan_stop else R.drawable.ic_radio_scan)
+            setTitle(if (scanning) R.string.radio_scan_stop else R.string.radio_scan)
+        }
+        super.onPrepareMenu(menu)
+    }
+
+    override fun onMenuItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_radio_scan) {
+            RadioScanner.toggle(requireContext(), adapter?.dataSet.orEmpty())
+            return true
+        }
+        return super.onMenuItemSelected(item)
     }
 
     /**

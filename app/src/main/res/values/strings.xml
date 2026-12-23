@@ -576,4 +576,21 @@
     <string name="radio_sources_exhausted">None of the sources are working right now.</string>
     <string name="radio_source_menu">Switch source</string>
     <string name="radio_settings_unavailable">Network settings are not available on this device.</string>
+    <string name="pref_header_radio">Radio</string>
+    <string name="radio_settings_summary">Look, behaviour and scan options just for radio</string>
+    <string name="radio_settings_note">These settings are only used while a radio station plays. Music keeps its own.</string>
+    <string name="pref_radio_scan_title">Scan time per station</string>
+    <string name="pref_radio_custom_noor_title">Noor Dubai stream address</string>
+    <string name="pref_radio_custom_noor_summary">Paste a working stream address (http or https). It is tried first and shows up under Switch source.</string>
+    <string name="pref_soft_song_change_title">Soft song change</string>
+    <string name="pref_soft_song_change_summary">New songs start a little quieter and rise to the normal volume</string>
+    <string name="radio_scan">Scan</string>
+    <string name="radio_scan_stop">Stop scanning</string>
+    <string name="radio_scan_started">Scanning stations. Tap the button again to stay on one.</string>
+    <string name="radio_scan_stopped">Scan stopped</string>
+    <string name="radio_favorites">Favourites</string>
+    <string name="radio_all_stations">All stations</string>
+    <string name="radio_favorite_add">Add to favourites</string>
+    <string name="radio_favorite_remove">Remove from favourites</string>
+    <string name="radio_no_sources">Noor Dubai has no working stream right now</string>
 </resources>

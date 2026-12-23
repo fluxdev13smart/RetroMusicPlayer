@@ -42,6 +42,15 @@
             app:settingListItemTitle="@string/pref_header_audio" />
 
         <code.name.monkey.retromusic.views.SettingListItemView
+            android:id="@+id/radioSettings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:settingListItemIcon="@drawable/ic_radio"
+            app:settingListItemIconColor="@color/md_deep_orange_A400"
+            app:settingListItemText="@string/radio_settings_summary"
+            app:settingListItemTitle="@string/pref_header_radio" />
+
+        <code.name.monkey.retromusic.views.SettingListItemView
             android:id="@+id/personalizeSettings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

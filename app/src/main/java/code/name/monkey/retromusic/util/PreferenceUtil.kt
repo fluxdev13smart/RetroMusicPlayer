@@ -86,6 +86,10 @@ import code.name.monkey.retromusic.SHOW_LYRICS
 import code.name.monkey.retromusic.SHOW_WHEN_LOCKED
 import code.name.monkey.retromusic.SLEEP_TIMER_FINISH_SONG
 import code.name.monkey.retromusic.SNOWFALL
+import code.name.monkey.retromusic.RADIO_FAVORITES
+import code.name.monkey.retromusic.RADIO_SCAN_SECONDS
+import code.name.monkey.retromusic.RADIO_CUSTOM_NOOR
+import code.name.monkey.retromusic.SOFT_SONG_CHANGE
 import code.name.monkey.retromusic.SONG_GRID_SIZE
 import code.name.monkey.retromusic.SONG_GRID_SIZE_LAND
 import code.name.monkey.retromusic.SONG_GRID_STYLE
@@ -865,6 +869,23 @@ object PreferenceUtil {
     fun setRadioSourceIndex(station: String, index: Int) {
         sharedPreferences.edit().putInt("radio_source_" + station.lowercase(), index).apply()
     }
+
+    /** Names (lowercase) of the radio stations the person marked with a heart. */
+    var radioFavorites: Set<String>
+        get() = sharedPreferences.getStringSet(RADIO_FAVORITES, emptySet()).orEmpty().toSet()
+        set(value) = sharedPreferences.edit { putStringSet(RADIO_FAVORITES, value.toSet()) }
+
+    /** How long Scan listens to each station, in seconds. */
+    val radioScanSeconds: Int
+        get() = sharedPreferences.getString(RADIO_SCAN_SECONDS, "8")?.toIntOrNull() ?: 8
+
+    /** A stream address for Noor Dubai typed in by the person (empty when none). */
+    val radioCustomNoor: String
+        get() = sharedPreferences.getString(RADIO_CUSTOM_NOOR, "").orEmpty().trim()
+
+    /** Songs start a little quieter and rise to the normal volume when the track changes. */
+    val isSoftSongChange: Boolean
+        get() = sharedPreferences.getBoolean(SOFT_SONG_CHANGE, true)
 
     val isSnowFalling
         get() = sharedPreferences.getBoolean(SNOWFALL, true)

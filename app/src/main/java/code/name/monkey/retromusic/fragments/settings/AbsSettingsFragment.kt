@@ -29,6 +29,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.dip
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.preferences.*
+import code.name.monkey.retromusic.util.RadioProfile
 import dev.chrisbanes.insetter.applyInsetter
 
 /**
@@ -48,6 +49,25 @@ abstract class AbsSettingsFragment : ATEPreferenceFragmentCompat() {
     }
 
     abstract fun invalidateSettings()
+
+    /** True for the Radio settings screen, which edits the radio copy of the settings. */
+    protected open val isRadioProfile: Boolean = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Before the preferences are created, so they show the right set of values.
+        RadioProfile.force(this, isRadioProfile)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        RadioProfile.force(this, isRadioProfile)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        RadioProfile.release(this)
+    }
 
     protected fun setSummary(preference: Preference?) {
         preference?.let {

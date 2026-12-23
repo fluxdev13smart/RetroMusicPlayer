@@ -4,6 +4,9 @@ import android.animation.Animator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
+import android.view.animation.DecelerateInterpolator
 import android.provider.Settings
 import androidx.core.animation.doOnEnd
 import code.name.monkey.retromusic.service.playback.Playback
@@ -38,6 +41,28 @@ class AudioFader {
                     endAction(it)
                 }
             }
+        }
+
+        private const val SOFT_START_LEVEL = 0.3f
+        private const val SOFT_START_MILLIS = 900L
+
+        /**
+         * A new song starts a little quieter and rises to the normal volume, so changing songs
+         * does not feel so abrupt.
+         */
+        fun startSoftStart(playback: Playback) {
+            val run = Runnable {
+                playback.setVolume(SOFT_START_LEVEL)
+                ValueAnimator.ofFloat(SOFT_START_LEVEL, 1f).apply {
+                    duration = SOFT_START_MILLIS
+                    interpolator = DecelerateInterpolator()
+                    addUpdateListener { playback.setVolume(it.animatedValue as Float) }
+                    doOnEnd { playback.setVolume(1f) }
+                    start()
+                }
+            }
+            if (Looper.myLooper() == Looper.getMainLooper()) run.run()
+            else Handler(Looper.getMainLooper()).post(run)
         }
 
         fun startFadeAnimator(
