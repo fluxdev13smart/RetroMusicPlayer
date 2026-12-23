@@ -102,7 +102,7 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
         toolbar.setNavigationOnClickListener {
             findNavController().navigate(
                 R.id.action_search,
-                null,
+                searchArguments,
                 navOptions
             )
         }
@@ -111,6 +111,9 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
     }
 
     abstract val titleRes: Int
+
+    /** Arguments for the search this list opens; the Radio tab searches radio only. */
+    protected open val searchArguments: Bundle? get() = null
 
     private fun setUpRecyclerView() {
         binding.recyclerView.apply {

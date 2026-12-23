@@ -154,7 +154,7 @@ private val dataModule = module {
 private val viewModules = module {
 
     viewModel {
-        LibraryViewModel(get())
+        LibraryViewModel(get(), get())
     }
 
     viewModel {

@@ -15,6 +15,8 @@ import android.view.MenuItem
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
+import androidx.core.os.bundleOf
+import code.name.monkey.retromusic.fragments.search.SearchFragment
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import code.name.monkey.appthemehelper.common.ATHToolbarActivity
@@ -52,6 +54,9 @@ class RadioFragment : AbsRecyclerViewFragment<RadioAdapter, LinearLayoutManager>
 
     override val emptyMessage: Int
         get() = R.string.radio_loading
+
+    override val searchArguments: Bundle
+        get() = bundleOf(SearchFragment.RADIO_ONLY to true)
 
     override val isShuffleVisible: Boolean
         get() = false

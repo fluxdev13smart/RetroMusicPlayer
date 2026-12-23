@@ -38,7 +38,10 @@ import code.name.monkey.retromusic.helper.menu.SongMenuHelper
 import code.name.monkey.retromusic.model.Album
 import code.name.monkey.retromusic.model.Artist
 import code.name.monkey.retromusic.model.Genre
+import code.name.monkey.retromusic.model.RadioStation
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.fragments.radio.RadioSources
+import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.util.MusicUtil
 import com.bumptech.glide.Glide
 import java.util.*
@@ -59,6 +62,7 @@ class SearchAdapter(
         if (dataSet[position] is Artist) return if ((dataSet[position] as Artist).isAlbumArtist) ALBUM_ARTIST else ARTIST
         if (dataSet[position] is Genre) return GENRE
         if (dataSet[position] is PlaylistWithSongs) return PLAYLIST
+        if (dataSet[position] is RadioStation) return RADIO
         return if (dataSet[position] is Song) SONG else HEADER
     }
 
@@ -137,6 +141,16 @@ class SearchAdapter(
                 //holder.text?.text = MusicUtil.playlistInfoString(activity, playlist.songs)
             }
 
+            RADIO -> {
+                val station = dataSet[position] as RadioStation
+                holder.imageTextContainer?.isVisible = true
+                holder.title?.text = station.name
+                holder.text?.text = station.frequency ?: activity.getString(R.string.radio)
+                holder.image?.let {
+                    RadioRowUi.bindLogo(activity, it, holder.imageTextContainer, station.logoUrl)
+                }
+            }
+
             ALBUM_ARTIST -> {
                 holder.imageTextContainer?.isVisible = true
                 val artist = dataSet[position] as Artist
@@ -184,7 +198,10 @@ class SearchAdapter(
         }
 
         override fun onClick(v: View?) {
-            val item = dataSet[layoutPosition]
+            // The list can change while a tap is on its way (new results): ignore a stale tap.
+            val position = bindingAdapterPosition
+            if (position == RecyclerView.NO_POSITION || position >= dataSet.size) return
+            val item = dataSet[position]
             when (itemViewType) {
                 ALBUM -> {
                     activity.findNavController(R.id.fragment_container).navigate(
@@ -221,6 +238,16 @@ class SearchAdapter(
                     )
                 }
 
+                RADIO -> {
+                    val station = item as RadioStation
+                    if (station.streamUrl == null) {
+                        activity.showToast(R.string.radio_unavailable)
+                    } else {
+                        // The stations in the results become the queue, so next/previous switch.
+                        RadioSources.play(activity, dataSet.filterIsInstance<RadioStation>(), station)
+                    }
+                }
+
                 SONG -> {
                     MusicPlayerRemote.playNext(item as Song)
                     MusicPlayerRemote.playNextSong()
@@ -237,5 +264,6 @@ class SearchAdapter(
         private const val GENRE = 4
         private const val PLAYLIST = 5
         private const val ALBUM_ARTIST = 6
+        private const val RADIO = 7
     }
 }

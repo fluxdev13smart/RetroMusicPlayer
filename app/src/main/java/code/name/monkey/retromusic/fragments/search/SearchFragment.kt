@@ -50,6 +50,9 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
     ChipGroup.OnCheckedStateChangeListener {
     companion object {
         const val QUERY = "query"
+
+        /** Open the search for radio stations only (used by the Radio tab). */
+        const val RADIO_ONLY = "radio_only"
     }
 
     private var _binding: FragmentSearchBinding? = null
@@ -59,6 +62,9 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
     private var query: String? = null
 
     private var job: Job? = null
+
+    private val radioOnly: Boolean
+        get() = arguments?.getBoolean(RADIO_ONLY, false) == true
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -102,6 +108,11 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
             showData(it)
         }
         setupChips()
+        if (radioOnly) {
+            // Radio tab: only stations are searched, so the filter chips are not needed.
+            (binding.searchFilterGroup.parent as? View)?.isGone = true
+            binding.searchView.hint = getString(R.string.radio_search_hint)
+        }
         postponeEnterTransition()
         view.doOnPreDraw {
             startPostponedEnterTransition()
@@ -198,6 +209,7 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
     }
 
     private fun getFilter(): Filter {
+        if (radioOnly) return Filter.RADIO
         return when (binding.searchFilterGroup.checkedChipId) {
             R.id.chip_audio -> Filter.SONGS
             R.id.chip_artists -> Filter.ARTISTS
@@ -205,6 +217,7 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
             R.id.chip_album_artists -> Filter.ALBUM_ARTISTS
             R.id.chip_genres -> Filter.GENRES
             R.id.chip_playlists -> Filter.PLAYLISTS
+            R.id.chip_radio -> Filter.RADIO
             else -> Filter.NO_FILTER
         }
     }
@@ -274,6 +287,7 @@ enum class Filter {
     ALBUM_ARTISTS,
     GENRES,
     PLAYLISTS,
+    RADIO,
     NO_FILTER
 }
 

@@ -38,11 +38,17 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import code.name.monkey.retromusic.App
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.model.RadioStation
+import code.name.monkey.retromusic.repository.RadioRepository
+import code.name.monkey.retromusic.util.RadioSearch
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 class LibraryViewModel(
     private val repository: RealRepository,
+    private val radioRepository: RadioRepository,
 ) : ViewModel(), IMusicServiceEventListener {
 
     private val _paletteColor = MutableLiveData<Int>()
@@ -144,11 +150,34 @@ class LibraryViewModel(
         viewModelScope.launch(IO) {
             val requestId = searchRequestId.incrementAndGet()
             delay(250)
-            val result = repository.search(query, filter)
-            if (isActive && requestId == searchRequestId.get()) {
-                searchResults.postValue(result)
+            val music: List<Any> =
+                if (filter == Filter.RADIO) emptyList() else repository.search(query, filter)
+            if (isActive && requestId == searchRequestId.get() && filter != Filter.RADIO) {
+                searchResults.postValue(music)
+            }
+            // Radio stations are found online: in "all" results and in the Radio filter.
+            if (filter == Filter.NO_FILTER || filter == Filter.RADIO) {
+                val stations = radioMatches(query)
+                if (isActive && requestId == searchRequestId.get() &&
+                    (stations.isNotEmpty() || filter == Filter.RADIO)
+                ) {
+                    val header = if (stations.isNotEmpty() && filter == Filter.NO_FILTER) {
+                        listOf<Any>(App.getContext().getString(R.string.radio))
+                    } else emptyList()
+                    searchResults.postValue(music + header + stations)
+                }
             }
         }
+
+    /** The radio stations matching [query]; nothing when offline or when the list cannot load. */
+    private suspend fun radioMatches(query: String?): List<RadioStation> {
+        if (query.isNullOrBlank() || !RadioSearch.isOnline(App.getContext())) return emptyList()
+        return try {
+            RadioSearch.match(radioRepository.stations().stations, query)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
 
     fun forceReload(reloadType: ReloadType) = viewModelScope.launch(IO) {
         when (reloadType) {
